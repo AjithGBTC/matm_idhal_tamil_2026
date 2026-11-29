@@ -28,6 +28,7 @@ class Settings:
     jwt_secret_key: str = os.getenv("JWT_SECRET_KEY", "")
     access_token_minutes: int = int(os.getenv("ACCESS_TOKEN_MINUTES", "15"))
     refresh_token_days: int = int(os.getenv("REFRESH_TOKEN_DAYS", "14"))
+    redis_url: str | None = os.getenv("REDIS_URL") or None
     cors_origins: tuple[str, ...] = tuple(origin.strip() for origin in os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if origin.strip())
 
 

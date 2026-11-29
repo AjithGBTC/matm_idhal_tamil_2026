@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, JSON, String
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, JSON, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -94,3 +94,84 @@ class AuditEvent(Base):
     ip_address: Mapped[str | None] = mapped_column(String(45))
     user_agent: Mapped[str | None] = mapped_column(String(512))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class MemberProfile(Base):
+    """A tenant-owned mobile-app member and their searchable matrimonial profile."""
+    __tablename__ = "member_profiles"
+    __table_args__ = (Index("ix_member_profiles_tenant_search", "tenant_id", "is_active", "is_verified"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), index=True, nullable=False)
+    full_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    email: Mapped[str | None] = mapped_column(String(254), index=True)
+    mobile: Mapped[str | None] = mapped_column(String(24))
+    age: Mapped[int | None] = mapped_column(Integer)
+    height_cm: Mapped[int | None] = mapped_column(Integer)
+    religion: Mapped[str | None] = mapped_column(String(80), index=True)
+    caste: Mapped[str | None] = mapped_column(String(100))
+    education: Mapped[str | None] = mapped_column(String(160))
+    profession: Mapped[str | None] = mapped_column(String(160), index=True)
+    income_paise: Mapped[int | None] = mapped_column(Integer)
+    city: Mapped[str | None] = mapped_column(String(100), index=True)
+    lifestyle: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    horoscope: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    privacy: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    is_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    verification_status: Mapped[str] = mapped_column(String(24), default="pending", nullable=False)
+    subscription_tier: Mapped[str] = mapped_column(String(32), default="free", nullable=False)
+    contact_views_remaining: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    force_logout_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+    photos: Mapped[list["ProfilePhoto"]] = relationship(back_populates="profile", cascade="all, delete-orphan")
+
+
+class ProfilePhoto(Base):
+    __tablename__ = "profile_photos"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    profile_id: Mapped[int] = mapped_column(ForeignKey("member_profiles.id", ondelete="CASCADE"), index=True, nullable=False)
+    storage_key: Mapped[str] = mapped_column(String(512), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="pending", index=True, nullable=False)
+    rejection_reason: Mapped[str | None] = mapped_column(Text)
+    reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("admin_users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    profile: Mapped[MemberProfile] = relationship(back_populates="photos")
+
+
+class ProfileInteraction(Base):
+    __tablename__ = "profile_interactions"
+    __table_args__ = (Index("ix_interactions_pair", "tenant_id", "from_profile_id", "to_profile_id", unique=True),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), index=True, nullable=False)
+    from_profile_id: Mapped[int] = mapped_column(ForeignKey("member_profiles.id", ondelete="CASCADE"), nullable=False)
+    to_profile_id: Mapped[int] = mapped_column(ForeignKey("member_profiles.id", ondelete="CASCADE"), nullable=False)
+    kind: Mapped[str] = mapped_column(String(24), nullable=False)  # interest, shortlist, block
+    status: Mapped[str] = mapped_column(String(24), default="sent", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class MobileCommand(Base):
+    __tablename__ = "mobile_commands"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), index=True, nullable=False)
+    target_profile_id: Mapped[int | None] = mapped_column(ForeignKey("member_profiles.id", ondelete="SET NULL"), index=True)
+    command: Mapped[str] = mapped_column(String(80), nullable=False)
+    payload: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="queued", nullable=False)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("admin_users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class AppConfiguration(Base):
+    """Tenant-owned, versioned values consumed by the Flutter client."""
+    __tablename__ = "app_configurations"
+    __table_args__ = (Index("ix_app_configuration_tenant_key", "tenant_id", "key", unique=True),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    key: Mapped[str] = mapped_column(String(120), nullable=False)
+    value: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    updated_by: Mapped[int | None] = mapped_column(ForeignKey("admin_users.id", ondelete="SET NULL"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)

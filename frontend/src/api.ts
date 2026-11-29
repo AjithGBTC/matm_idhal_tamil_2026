@@ -1,73 +1,22 @@
 import axios, { InternalAxiosRequestConfig } from 'axios'
-
 const client = axios.create({ baseURL: import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api/v1', timeout: 12_000 })
-let accessTokenInMemory: string | null = null
-let refreshTokenInMemory: string | null = null
-let refreshInFlight: Promise<void> | null = null
-
-export function setAuthTokens(tokens: AuthResponse | null) {
-  accessTokenInMemory = tokens?.access_token ?? null
-  refreshTokenInMemory = tokens?.refresh_token ?? null
-}
-
+let access: string | null = null; let refresh: string | null = null
 type RetryConfig = InternalAxiosRequestConfig & { _retried?: boolean }
-client.interceptors.response.use(response => response, async (error: unknown) => {
-  if (!axios.isAxiosError(error)) throw error
-  const request = error.config as RetryConfig | undefined
-  if (error.response?.status !== 401 || !request || request._retried || !refreshTokenInMemory || request.url?.includes('/auth/')) throw error
-  request._retried = true
-  if (!refreshInFlight) {
-    const refreshToken = refreshTokenInMemory
-    refreshInFlight = axios.post<AuthResponse>(`${client.defaults.baseURL}/auth/refresh`, { refresh_token: refreshToken }, { timeout: 12_000 })
-      .then(response => { setAuthTokens(response.data) })
-      .catch(reason => { setAuthTokens(null); throw reason })
-      .finally(() => { refreshInFlight = null })
-  }
-  await refreshInFlight
-  request.headers.Authorization = `Bearer ${accessTokenInMemory}`
-  return client(request)
-})
-
-function authorization(token: string) { return { Authorization: `Bearer ${accessTokenInMemory ?? token}` } }
-
 export type AuthResponse = { access_token: string; refresh_token: string; expires_in: number }
-export type PlatformOverview = { tenants: { total: number; active: number; inactive: number; trial: number; pending: number }; active_subscriptions: number; plan_distribution: { plan: string; subscriptions: number }[]; monthly_recurring_revenue_paise: number | null; pending_payments: number | null; generated_at: string }
-export type Tenant = { id: number; business_name: string; owner_name: string; email: string; mobile: string; district: string; status: string; created_at: string; plan_name: string | null; monthly_price_paise: number | null }
-export type TenantPage = { items: Tenant[]; total: number; page: number; page_size: number }
-export type Plan = { id: number; name: string; monthly_price_paise: number; annual_price_paise: number; trial_days: number; max_users: number; max_staff: number; max_agents: number; storage_limit_mb: number; features: Record<string, boolean>; is_active: boolean }
-
-export async function signIn(email: string, password: string) {
-  return (await client.post<AuthResponse>('/auth/super-admin/login', { email, password })).data
-}
-
-export async function signOut() {
-  const refreshToken = refreshTokenInMemory
-  try {
-    if (refreshToken && accessTokenInMemory) {
-      await client.post('/auth/logout', { refresh_token: refreshToken }, { headers: authorization(accessTokenInMemory) })
-    }
-  } finally {
-    setAuthTokens(null)
-  }
-}
-
-export async function getOverview(token: string) {
-  return (await client.get<PlatformOverview>('/super-admin/overview', { headers: authorization(token) })).data
-}
-
-export async function getTenants(token: string, search: string, page: number) {
-  return (await client.get<TenantPage>('/super-admin/tenants', { params: { q: search || undefined, page, page_size: 6 }, headers: authorization(token) })).data
-}
-
-export async function getPlans(token: string) {
-  return (await client.get<Plan[]>('/super-admin/plans', { headers: authorization(token) })).data
-}
-
-export async function createTenant(token: string, body: { business_name: string; owner_name: string; email: string; mobile: string; district: string; plan_id: number; initial_password: string }) {
-  return (await client.post('/super-admin/tenants', body, { headers: authorization(token) })).data
-}
-
-export function apiError(error: unknown) {
-  if (axios.isAxiosError(error)) return error.response?.data?.detail || (error.code === 'ERR_NETWORK' ? 'Could not reach the API. Check that the backend is running.' : error.message)
-  return 'Something went wrong. Please try again.'
-}
+export type Dashboard = { tenant: { id:number; business_name:string; status:string }; staff_count:number; subscriptions:number; profiles:{ total:number; active:number; pending:number; verified:number; pending_photos:number } }
+export type Profile = { id:number; full_name:string; email:string|null; mobile:string|null; age:number|null; city:string|null; religion:string|null; profession:string|null; verification_status:string; is_verified:boolean; is_active:boolean; subscription_tier:string; created_at:string }
+export type ProfilePage = { items: Profile[]; total:number; page:number; page_size:number }
+export type AppConfiguration = { items: Record<string, { key:string; value:Record<string, unknown>; version:number; updated_at:string|null }> }
+export function setAuthTokens(tokens: AuthResponse | null) { access = tokens?.access_token ?? null; refresh = tokens?.refresh_token ?? null }
+function headers(token?: string) { return { Authorization: `Bearer ${access ?? token}` } }
+client.interceptors.response.use(r=>r, async error => { const request = error.config as RetryConfig | undefined; if (!axios.isAxiosError(error) || error.response?.status !== 401 || !request || request._retried || !refresh || request.url?.includes('/auth/')) throw error; request._retried = true; const response = await client.post<AuthResponse>('/auth/refresh', { refresh_token: refresh }); setAuthTokens(response.data); request.headers.Authorization = `Bearer ${access}`; return client(request) })
+// A single-platform installation has one administrator console; roles are
+// still enforced by the API for sensitive actions after login.
+export async function signIn(email:string, password:string) { return (await client.post<AuthResponse>('/auth/login', { email, password })).data }
+export async function signOut() { try { if (access && refresh) await client.post('/auth/logout', { refresh_token:refresh }, { headers:headers() }) } finally { setAuthTokens(null) } }
+export async function getDashboard(token:string) { return (await client.get<Dashboard>('/tenant/dashboard', { headers:headers(token) })).data }
+export async function getProfiles(token:string, q='', status='', page=1) { return (await client.get<ProfilePage>('/profiles', { headers:headers(token), params:{ q:q||undefined, status:status||undefined, page, page_size:10 } })).data }
+export async function reviewProfile(token:string, id:number, decision:'approve'|'reject'|'flag') { return (await client.post(`/profiles/${id}/verification/${decision}`, {}, { headers:headers(token) })).data }
+export async function getAppConfiguration(token:string) { return (await client.get<AppConfiguration>('/app-config', { headers:headers(token) })).data }
+export async function updateAppConfiguration(token:string, key:string, value:Record<string, unknown>) { return (await client.put(`/app-config/${key}`, { value }, { headers:headers(token) })).data }
+export function apiError(error:unknown) { return axios.isAxiosError(error) ? error.response?.data?.detail || (error.code === 'ERR_NETWORK' ? 'Could not reach the API. Check that the backend is running.' : error.message) : 'Something went wrong. Please try again.' }

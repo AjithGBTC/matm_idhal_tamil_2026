@@ -1,44 +1,52 @@
-# Tamil Nadu Matrimony SaaS
+# MM TM Matrimony Admin Platform
 
-Greenfield monorepo for a multi-tenant matrimony administration platform. The current implementation starts with the shared platform shell and tenant/subscription administration; later modules are tracked in `docs/architecture.md`.
+FastAPI and React administration platform for a Tamil matrimony service. The implemented foundation includes JWT access/refresh-token rotation, role permissions, tenant isolation, audit records, member-profile CRUD, verification and photo moderation, interactions/matching, mobile control commands, WebSocket events, a responsive admin dashboard, Alembic migrations, and OpenAPI at `/docs`.
 
-## Repository inspection
+## Run with Docker
 
-At initial inspection the workspace contained only a Python virtual environment. There was no existing frontend, backend source, database schema, migrations, package manifest, or repository guidance. FastAPI is available in the environment; SQLAlchemy is not currently installed. No existing functionality or data has been changed.
+Set a non-default JWT secret, then start the complete stack (PostgreSQL, Redis, API, and web app):
 
-## Run
+```powershell
+$env:JWT_SECRET_KEY = "generate-a-long-random-secret-here"
+docker compose up --build
+```
 
-Backend (PowerShell, from the workspace root):
+The web console is at `http://localhost:8080`; API documentation is at `http://localhost:8000/docs`.
+
+After the containers are running, create the first administrator once:
+
+```powershell
+docker compose exec backend python scripts/bootstrap.py --name "Platform Admin" --email admin@example.com
+```
+
+## Local development
+
+Copy `backend/.env.example` to `backend/.env`, set `DATABASE_URL` to a running PostgreSQL instance (or `sqlite:///./app.db` for a disposable local database), and set a real `JWT_SECRET_KEY`.
 
 ```powershell
 .venv\Scripts\python.exe -m pip install -r backend\requirements.txt
-Copy-Item backend\.env.example backend\.env
 Set-Location backend
 ..\.venv\Scripts\alembic.exe upgrade head
 ..\.venv\Scripts\python.exe scripts\bootstrap.py --name "Platform Admin" --email admin@example.com
 ..\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
 ```
 
-Frontend:
+In a second shell:
 
 ```powershell
-cd frontend
-npm install
+Set-Location frontend
+npm ci
 npm run dev
 ```
 
-Run the frontend commands from the workspace root (use `Set-Location ..` after the backend setup commands).
-
-## Checks
+## Verification
 
 ```powershell
 Set-Location backend
 ..\.venv\Scripts\python.exe -m pytest tests
 Set-Location ..\frontend
-npm run build
+npm.cmd run build
 ```
 
-FastAPI serves interactive API documentation at `http://localhost:8000/docs` after startup.
-
-The initial local database is SQLite for easy development. Relative SQLite paths are resolved from the `backend` directory so bootstrap and API use the same file even when launched from different directories. Configure MySQL with `DATABASE_URL` for deployment. Set a private, randomly generated `JWT_SECRET_KEY` in `backend/.env` before the first login and before running outside local development. The bootstrap command asks for the initial password without echoing it and refuses to create a second platform admin.
+Never commit `backend/.env`, database files, or credentials. The bootstrap command reads the initial password without echoing it and refuses to create a second super administrator.
 
