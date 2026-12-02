@@ -6,12 +6,31 @@ Revises: 0003_app_configuration
 
 from alembic import op
 import sqlalchemy as sa
+from sqlalchemy import inspect
 
 
 revision = "0004_expand_matrimony_schema"
 down_revision = "0003_app_configuration"
 branch_labels = None
 depends_on = None
+
+
+def _has_table(name):
+    return inspect(op.get_bind()).has_table(name)
+
+
+def _has_column(table_name, column_name):
+    return column_name in {column["name"] for column in inspect(op.get_bind()).get_columns(table_name)}
+
+
+def _create_table_if_missing(name, *columns):
+    if not _has_table(name):
+        op.create_table(name, *columns)
+
+
+def _create_index_if_missing(name, table_name, columns):
+    if name not in {index["name"] for index in inspect(op.get_bind()).get_indexes(table_name)}:
+        op.create_index(name, table_name, columns)
 
 
 def upgrade():
@@ -75,16 +94,17 @@ def upgrade():
         sa.Column("interest_received_count", sa.Integer()),
     ]
     for column in profile_columns:
-        op.add_column("member_profiles", column)
+        if not _has_column("member_profiles", column.name):
+            op.add_column("member_profiles", column)
 
     for column in (
         "matrimony_id", "gender", "marital_status", "religion", "community",
         "caste", "native_district", "education", "profession", "annual_income",
         "district", "city", "rasi", "nakshatra",
     ):
-        op.create_index(f"ix_member_profiles_{column}", "member_profiles", [column])
+        _create_index_if_missing(f"ix_member_profiles_{column}", "member_profiles", [column])
 
-    op.create_table(
+    _create_table_if_missing(
         "master_dropdowns",
         sa.Column("id", sa.Integer(), primary_key=True),
         sa.Column("tenant_id", sa.Integer(), sa.ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False),
@@ -95,11 +115,11 @@ def upgrade():
         sa.Column("is_active", sa.Boolean(), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
     )
-    op.create_index("ix_master_dropdowns_tenant_id", "master_dropdowns", ["tenant_id"])
-    op.create_index("ix_master_dropdowns_category", "master_dropdowns", ["category"])
-    op.create_index("ix_master_dropdown_tenant_cat", "master_dropdowns", ["tenant_id", "category"])
+    _create_index_if_missing("ix_master_dropdowns_tenant_id", "master_dropdowns", ["tenant_id"])
+    _create_index_if_missing("ix_master_dropdowns_category", "master_dropdowns", ["category"])
+    _create_index_if_missing("ix_master_dropdown_tenant_cat", "master_dropdowns", ["tenant_id", "category"])
 
-    op.create_table(
+    _create_table_if_missing(
         "subscription_plans_items",
         sa.Column("id", sa.Integer(), primary_key=True),
         sa.Column("tenant_id", sa.Integer(), sa.ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False),
@@ -111,9 +131,9 @@ def upgrade():
         sa.Column("is_popular", sa.Boolean(), nullable=False), sa.Column("badge_text", sa.String(40)),
         sa.Column("is_active", sa.Boolean(), nullable=False), sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
     )
-    op.create_index("ix_subscription_plans_items_tenant_id", "subscription_plans_items", ["tenant_id"])
+    _create_index_if_missing("ix_subscription_plans_items_tenant_id", "subscription_plans_items", ["tenant_id"])
 
-    op.create_table(
+    _create_table_if_missing(
         "profile_unlock_purchases",
         sa.Column("id", sa.Integer(), primary_key=True),
         sa.Column("tenant_id", sa.Integer(), sa.ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False),
@@ -123,9 +143,9 @@ def upgrade():
         sa.Column("status", sa.String(24), nullable=False), sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
     )
     for column in ("tenant_id", "buyer_profile_id", "target_profile_id"):
-        op.create_index(f"ix_profile_unlock_purchases_{column}", "profile_unlock_purchases", [column])
+        _create_index_if_missing(f"ix_profile_unlock_purchases_{column}", "profile_unlock_purchases", [column])
 
-    op.create_table(
+    _create_table_if_missing(
         "matrimony_events",
         sa.Column("id", sa.Integer(), primary_key=True),
         sa.Column("tenant_id", sa.Integer(), sa.ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False),
@@ -136,9 +156,9 @@ def upgrade():
         sa.Column("entry_fee", sa.Float(), nullable=False), sa.Column("is_active", sa.Boolean(), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
     )
-    op.create_index("ix_matrimony_events_tenant_id", "matrimony_events", ["tenant_id"])
+    _create_index_if_missing("ix_matrimony_events_tenant_id", "matrimony_events", ["tenant_id"])
 
-    op.create_table(
+    _create_table_if_missing(
         "astrologer_items",
         sa.Column("id", sa.Integer(), primary_key=True),
         sa.Column("tenant_id", sa.Integer(), sa.ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False),
@@ -148,7 +168,7 @@ def upgrade():
         sa.Column("photo_url", sa.String(512)), sa.Column("available_slots", sa.JSON(), nullable=False),
         sa.Column("is_active", sa.Boolean(), nullable=False), sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
     )
-    op.create_index("ix_astrologer_items_tenant_id", "astrologer_items", ["tenant_id"])
+    _create_index_if_missing("ix_astrologer_items_tenant_id", "astrologer_items", ["tenant_id"])
 
 
 def downgrade():
