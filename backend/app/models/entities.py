@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, JSON, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, Integer, JSON, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -102,29 +102,177 @@ class MemberProfile(Base):
     __table_args__ = (Index("ix_member_profiles_tenant_search", "tenant_id", "is_active", "is_verified"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), index=True, nullable=False)
+    matrimony_id: Mapped[str | None] = mapped_column(String(32), index=True)
     full_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    gender: Mapped[str | None] = mapped_column(String(32), default="Bride", index=True)
     email: Mapped[str | None] = mapped_column(String(254), index=True)
     mobile: Mapped[str | None] = mapped_column(String(24))
     age: Mapped[int | None] = mapped_column(Integer)
     height_cm: Mapped[int | None] = mapped_column(Integer)
+    weight: Mapped[str | None] = mapped_column(String(32), default="58 kg")
+    marital_status: Mapped[str | None] = mapped_column(String(40), default="Never Married", index=True)
+    mother_tongue: Mapped[str | None] = mapped_column(String(40), default="Tamil")
+    profile_created_by: Mapped[str | None] = mapped_column(String(40), default="Self")
     religion: Mapped[str | None] = mapped_column(String(80), index=True)
-    caste: Mapped[str | None] = mapped_column(String(100))
-    education: Mapped[str | None] = mapped_column(String(160))
+    community: Mapped[str | None] = mapped_column(String(100), index=True)
+    sub_community: Mapped[str | None] = mapped_column(String(100))
+    caste: Mapped[str | None] = mapped_column(String(100), index=True)
+    native_district: Mapped[str | None] = mapped_column(String(100), index=True)
+    education: Mapped[str | None] = mapped_column(String(160), index=True)
+    college: Mapped[str | None] = mapped_column(String(160))
     profession: Mapped[str | None] = mapped_column(String(160), index=True)
+    company: Mapped[str | None] = mapped_column(String(160))
+    employment_type: Mapped[str | None] = mapped_column(String(60), default="Full Time")
+    work_location: Mapped[str | None] = mapped_column(String(120))
+    annual_income: Mapped[str | None] = mapped_column(String(80), index=True)
     income_paise: Mapped[int | None] = mapped_column(Integer)
+    country: Mapped[str | None] = mapped_column(String(80), default="India")
+    state: Mapped[str | None] = mapped_column(String(80), default="Tamil Nadu")
+    district: Mapped[str | None] = mapped_column(String(100), index=True)
+    taluk: Mapped[str | None] = mapped_column(String(100))
+    native_place: Mapped[str | None] = mapped_column(String(120))
+    current_location: Mapped[str | None] = mapped_column(String(160))
     city: Mapped[str | None] = mapped_column(String(100), index=True)
+
+    # Family
+    father_name: Mapped[str | None] = mapped_column(String(160))
+    father_occupation: Mapped[str | None] = mapped_column(String(160))
+    mother_name: Mapped[str | None] = mapped_column(String(160))
+    mother_occupation: Mapped[str | None] = mapped_column(String(160))
+    brothers_count: Mapped[int | None] = mapped_column(Integer, default=0)
+    sisters_count: Mapped[int | None] = mapped_column(Integer, default=0)
+    family_type: Mapped[str | None] = mapped_column(String(60), default="Nuclear Family")
+    family_status: Mapped[str | None] = mapped_column(String(60), default="Upper Middle Class")
+    family_values: Mapped[str | None] = mapped_column(String(60), default="Traditional")
+
+    # Lifestyle
+    food_habits: Mapped[str | None] = mapped_column(String(60), default="Vegetarian")
+    smoking_habits: Mapped[str | None] = mapped_column(String(32), default="No")
+    drinking_habits: Mapped[str | None] = mapped_column(String(32), default="No")
+    hobbies: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    interests: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     lifestyle: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    about_me: Mapped[str | None] = mapped_column(Text)
+    partner_expectations: Mapped[str | None] = mapped_column(Text)
+
+    # Media
+    profile_photo: Mapped[str | None] = mapped_column(String(512))
+    photos_list: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    primary_photo_index: Mapped[int | None] = mapped_column(Integer, default=0)
+    photo_privacy: Mapped[str | None] = mapped_column(String(40), default="Public")
+
+    # Horoscope
+    rasi: Mapped[str | None] = mapped_column(String(80), index=True)
+    nakshatra: Mapped[str | None] = mapped_column(String(80), index=True)
+    padham: Mapped[str | None] = mapped_column(String(40), default="1st Padham")
+    lagnam: Mapped[str | None] = mapped_column(String(80))
+    dosham: Mapped[str | None] = mapped_column(String(120), default="No Dosham")
+    birth_time: Mapped[str | None] = mapped_column(String(40))
+    birth_place: Mapped[str | None] = mapped_column(String(120))
+    jathagam_image_url: Mapped[str | None] = mapped_column(String(512))
+    horoscope_pdf_url: Mapped[str | None] = mapped_column(String(512))
     horoscope: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
-    privacy: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+
+    # Interactivity & Meta
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     is_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    is_premium: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     verification_status: Mapped[str] = mapped_column(String(24), default="pending", nullable=False)
     subscription_tier: Mapped[str] = mapped_column(String(32), default="free", nullable=False)
     contact_views_remaining: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    compatibility_percentage: Mapped[int | None] = mapped_column(Integer, default=85)
+    profile_completion_percentage: Mapped[int | None] = mapped_column(Integer, default=90)
+    profile_views_count: Mapped[int | None] = mapped_column(Integer, default=0)
+    interest_received_count: Mapped[int | None] = mapped_column(Integer, default=0)
     force_logout_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
     photos: Mapped[list["ProfilePhoto"]] = relationship(back_populates="profile", cascade="all, delete-orphan")
+
+
+class MasterDropdown(Base):
+    """Dynamic dropdown values managed from the website admin panel."""
+    __tablename__ = "master_dropdowns"
+    __table_args__ = (Index("ix_master_dropdown_tenant_cat", "tenant_id", "category"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), index=True, nullable=False)
+    category: Mapped[str] = mapped_column(String(60), nullable=False, index=True)
+    code: Mapped[str] = mapped_column(String(80), nullable=False)
+    label: Mapped[str] = mapped_column(String(160), nullable=False)
+    display_order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class SubscriptionPlanItem(Base):
+    """Matrimony membership subscription plans managed by the website admin."""
+    __tablename__ = "subscription_plans_items"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), index=True, nullable=False)
+    code: Mapped[str] = mapped_column(String(32), nullable=False)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    price_str: Mapped[str] = mapped_column(String(40), nullable=False)
+    price_paise: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    duration_str: Mapped[str] = mapped_column(String(40), nullable=False)
+    duration_days: Mapped[int] = mapped_column(Integer, default=30, nullable=False)
+    description: Mapped[str | None] = mapped_column(Text)
+    features: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    contact_unlock_limit: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    interest_limit: Mapped[int] = mapped_column(Integer, default=10, nullable=False)
+    is_popular: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    badge_text: Mapped[str | None] = mapped_column(String(40), default="")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class ProfileUnlockPurchase(Base):
+    """Single profile view / pay-per-profile unlock payments."""
+    __tablename__ = "profile_unlock_purchases"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), index=True, nullable=False)
+    buyer_profile_id: Mapped[int] = mapped_column(ForeignKey("member_profiles.id", ondelete="CASCADE"), nullable=False, index=True)
+    target_profile_id: Mapped[int] = mapped_column(ForeignKey("member_profiles.id", ondelete="CASCADE"), nullable=False, index=True)
+    amount_paise: Mapped[int] = mapped_column(Integer, default=49900, nullable=False)
+    payment_reference: Mapped[str] = mapped_column(String(100), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="completed", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class MatrimonyEventItem(Base):
+    """Matrimony events managed by the admin."""
+    __tablename__ = "matrimony_events"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), index=True, nullable=False)
+    title: Mapped[str] = mapped_column(String(180), nullable=False)
+    category: Mapped[str] = mapped_column(String(80), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text)
+    event_date: Mapped[str] = mapped_column(String(40), nullable=False)
+    event_time: Mapped[str] = mapped_column(String(40), nullable=False)
+    venue: Mapped[str] = mapped_column(String(180), nullable=False)
+    district: Mapped[str] = mapped_column(String(100), nullable=False)
+    image_url: Mapped[str | None] = mapped_column(String(512))
+    entry_fee: Mapped[float] = mapped_column(Float, default=0.0)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class AstrologerItem(Base):
+    """Astrologers for consultation managed by admin."""
+    __tablename__ = "astrologer_items"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), index=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    title: Mapped[str] = mapped_column(String(180), nullable=False)
+    experience_years: Mapped[int] = mapped_column(Integer, default=10)
+    languages: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    rating: Mapped[float] = mapped_column(Float, default=4.8)
+    review_count: Mapped[int] = mapped_column(Integer, default=50)
+    fee_per_consultation: Mapped[float] = mapped_column(Float, default=350.0)
+    photo_url: Mapped[str | None] = mapped_column(String(512))
+    available_slots: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
 class ProfilePhoto(Base):

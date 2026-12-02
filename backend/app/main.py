@@ -7,14 +7,21 @@ from app.api.v1.api import api_router
 from app.core.config import settings
 from app.core.security import decode_access_token
 from app.core.database import engine
+from app.core.seed import seed_database
 from app.websockets import manager
 
 app = FastAPI(title="Manam Matrimony SaaS API", version="0.1.0", description="Tenant-scoped administration API for the Manam matrimony platform.", docs_url="/docs", redoc_url="/redoc")
+
+@app.on_event("startup")
+def on_startup():
+    try:
+        seed_database()
+    except Exception as e:
+        print(f"Error during startup seeding: {e}")
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=list(settings.cors_origins),
-    # Vite selects the next available port when its preferred port is busy.
-    # Limit this convenience to local development; deployments use CORS_ORIGINS.
     allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$" if settings.app_env == "development" else None,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
@@ -46,7 +53,7 @@ async def tenant_events(websocket: WebSocket, tenant_id: int):
     await manager.connect(tenant_id, websocket)
     try:
         while True:
-            await websocket.receive_text()  # keep-alive / future client acknowledgements
+            await websocket.receive_text()
     except WebSocketDisconnect:
         await manager.disconnect(tenant_id, websocket)
 
