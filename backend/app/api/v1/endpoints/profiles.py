@@ -1,9 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+import uuid
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy import String, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.v1.endpoints.tenant import tenant_principal
 from app.core.database import get_db
+from app.core.s3 import generate_presigned_upload_url, get_s3_public_url, is_s3_configured, upload_file_bytes
 from app.models import AuditEvent, MemberProfile, ProfileInteraction, ProfilePhoto
 from app.schemas.matrimony import InteractionCreate, InteractionDecision, PhotoCreate, PhotoReview, ProfileCreate, ProfileOut, ProfileUpdate
 from app.websockets import manager
@@ -59,7 +61,6 @@ def list_profiles(
         )
 
     if gender and gender.lower() != "all":
-        # Handle gender match e.g. Bride vs Bride (Female)
         val = "Bride" if "bride" in gender.lower() or "female" in gender.lower() else "Groom" if "groom" in gender.lower() or "male" in gender.lower() else gender
         filters.append(MemberProfile.gender.ilike(f"%{val}%"))
 
@@ -182,6 +183,74 @@ def upload_photo(profile_id: int, body: PhotoCreate, principal: dict = Depends(t
     db.commit()
     db.refresh(photo)
     return {"id": photo.id, "status": photo.status}
+
+
+@router.get("/{profile_id}/photos/presigned-upload-url")
+def get_photo_presigned_upload_url(
+    profile_id: int,
+    filename: str = "photo.jpg",
+    content_type: str = "image/jpeg",
+    principal: dict = Depends(tenant_principal),
+    db: Session = Depends(get_db),
+):
+    """Generate a temporary AWS S3 presigned PUT URL for direct client file upload."""
+    profile = _profile(db, principal["tenant_id"], profile_id)
+    ext = filename.split(".")[-1] if "." in filename else "jpg"
+    object_key = f"profiles/tenant_{principal['tenant_id']}/profile_{profile.id}/{uuid.uuid4().hex[:12]}.{ext}"
+
+    data = generate_presigned_upload_url(object_key, content_type=content_type)
+    return data
+
+
+@router.post("/{profile_id}/photos/upload", status_code=status.HTTP_201_CREATED)
+async def upload_photo_file(
+    profile_id: int,
+    file: UploadFile = File(...),
+    principal: dict = Depends(tenant_principal),
+    db: Session = Depends(get_db),
+):
+    """Upload a profile picture binary file directly to AWS S3 (or fallback storage)."""
+    profile = _profile(db, principal["tenant_id"], profile_id)
+
+    if file.content_type and not file.content_type.startswith("image/"):
+        raise HTTPException(status_code=422, detail="Only image files (JPEG, PNG, WEBP) are supported")
+
+    content_bytes = await file.read()
+    if len(content_bytes) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=422, detail="Image file size exceeds maximum limit of 10MB")
+
+    ext = (file.filename or "photo.jpg").split(".")[-1].lower()
+    if ext not in {"jpg", "jpeg", "png", "webp"}:
+        ext = "jpg"
+
+    object_key = f"profiles/tenant_{principal['tenant_id']}/profile_{profile.id}/{uuid.uuid4().hex[:12]}.{ext}"
+    public_url = upload_file_bytes(content_bytes, object_key, content_type=file.content_type or "image/jpeg")
+
+    # Record photo in database
+    photo = ProfilePhoto(profile_id=profile.id, storage_key=public_url, status="pending")
+    db.add(photo)
+
+    # Set as primary if profile has no primary photo
+    if not profile.profile_photo:
+        profile.profile_photo = public_url
+
+    if not profile.photos_list:
+        profile.photos_list = [public_url]
+    else:
+        profile.photos_list = list(profile.photos_list) + [public_url]
+
+    db.add(AuditEvent(actor_id=principal["id"], tenant_id=principal["tenant_id"], action="photo_uploaded_s3", module="profiles", record_id=str(profile.id), details={"storage_key": object_key, "url": public_url}))
+    db.commit()
+    db.refresh(photo)
+
+    return {
+        "id": photo.id,
+        "profile_id": profile.id,
+        "storage_key": object_key,
+        "public_url": public_url,
+        "status": photo.status,
+        "s3_configured": is_s3_configured(),
+    }
 
 
 @router.post("/{profile_id}/photos/{photo_id}/approve")

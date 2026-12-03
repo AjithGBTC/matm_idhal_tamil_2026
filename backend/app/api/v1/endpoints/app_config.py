@@ -13,9 +13,16 @@ from app.websockets import manager
 router = APIRouter()
 
 DEFAULT_FEATURES = {
-    "astrologers": False, "agents": False, "events": False, "chat": True,
-    "horoscope": True, "profile_verification": True, "photo_uploads": True,
-    "interests": True, "profile_search": True,
+    "subscription_required": True,
+    "astrologers": False,
+    "agents": False,
+    "events": False,
+    "chat": True,
+    "horoscope": True,
+    "profile_verification": True,
+    "photo_uploads": True,
+    "interests": True,
+    "profile_search": True,
 }
 
 
@@ -37,7 +44,7 @@ def get_configuration(principal: dict = Depends(tenant_principal), db: Session =
 
 
 @router.get("/public")
-def get_public_configuration(tenant_id: int, db: Session = Depends(get_db)):
+def get_public_configuration(tenant_id: int = 1, db: Session = Depends(get_db)):
     """Safe mobile bootstrap endpoint; intentionally exposes only non-sensitive app settings."""
     rows = db.scalars(select(AppConfiguration).where(AppConfiguration.tenant_id == tenant_id, AppConfiguration.key.in_(["features", "maintenance", "app_version", "limits"]))).all()
     data = {row.key: row.value for row in rows}

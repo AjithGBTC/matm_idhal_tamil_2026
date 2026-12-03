@@ -104,6 +104,7 @@ class MemberProfile(Base):
     tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), index=True, nullable=False)
     matrimony_id: Mapped[str | None] = mapped_column(String(32), index=True)
     full_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    password_hash: Mapped[str | None] = mapped_column(String(255))
     gender: Mapped[str | None] = mapped_column(String(32), default="Bride", index=True)
     email: Mapped[str | None] = mapped_column(String(254), index=True)
     mobile: Mapped[str | None] = mapped_column(String(24))

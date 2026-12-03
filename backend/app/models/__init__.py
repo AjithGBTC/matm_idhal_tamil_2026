@@ -1,35 +1,3 @@
-from app.models.entities import (
-    AdminUser,
-    AppConfiguration,
-    AstrologerItem,
-    AuditEvent,
-    MasterDropdown,
-    MatrimonyEventItem,
-    MemberProfile,
-    MobileCommand,
-    Plan,
-    ProfileInteraction,
-    ProfilePhoto,
-    ProfileUnlockPurchase,
-    SubscriptionPlanItem,
-    Tenant,
-    TenantSubscription,
-)
+from app.models.entities import AdminUser, AppConfiguration, AuditEvent, MemberProfile, MobileCommand, Plan, ProfileInteraction, ProfilePhoto, Tenant, TenantSubscription
 
-__all__ = [
-    "AdminUser",
-    "AppConfiguration",
-    "AstrologerItem",
-    "AuditEvent",
-    "MasterDropdown",
-    "MatrimonyEventItem",
-    "MemberProfile",
-    "MobileCommand",
-    "Plan",
-    "ProfileInteraction",
-    "ProfilePhoto",
-    "ProfileUnlockPurchase",
-    "SubscriptionPlanItem",
-    "Tenant",
-    "TenantSubscription",
-]
+__all__ = ["AdminUser", "AppConfiguration", "AuditEvent", "MemberProfile", "MobileCommand", "Plan", "ProfileInteraction", "ProfilePhoto", "Tenant", "TenantSubscription"]

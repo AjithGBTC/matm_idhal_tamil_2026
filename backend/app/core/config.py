@@ -31,5 +31,12 @@ class Settings:
     redis_url: str | None = os.getenv("REDIS_URL") or None
     cors_origins: tuple[str, ...] = tuple(origin.strip() for origin in os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if origin.strip())
 
+    # AWS S3 Cloud Storage Configuration
+    aws_access_key_id: str = os.getenv("AWS_ACCESS_KEY_ID", "")
+    aws_secret_access_key: str = os.getenv("AWS_SECRET_ACCESS_KEY", "")
+    aws_region: str = os.getenv("AWS_REGION", "ap-south-1")
+    aws_s3_bucket_name: str = os.getenv("AWS_S3_BUCKET_NAME", "")
+    aws_s3_custom_domain: str = os.getenv("AWS_S3_CUSTOM_DOMAIN", "")
+
 
 settings = Settings()

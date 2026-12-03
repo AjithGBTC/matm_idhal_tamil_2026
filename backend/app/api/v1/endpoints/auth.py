@@ -3,16 +3,17 @@ import hashlib
 
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_principal
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.security import create_access_token, create_refresh_token, verify_password
-from app.models import AdminUser, AuditEvent
+from app.core.security import create_access_token, create_refresh_token, hash_password, verify_password
+from app.models import AdminUser, AuditEvent, MemberProfile, Tenant
 from app.models.entities import RefreshSession
-from app.schemas.auth import LoginRequest, RefreshRequest, TokenResponse
+from app.schemas.auth import LoginRequest, MemberLoginRequest, MemberRegisterRequest, RefreshRequest, TokenResponse
+from app.schemas.matrimony import ProfileOut
 
 router = APIRouter()
 
@@ -59,6 +60,94 @@ def super_admin_login(body: LoginRequest, request: Request, db: Session = Depend
 @router.post("/tenant/login", response_model=TokenResponse)
 def tenant_login(body: LoginRequest, request: Request, db: Session = Depends(get_db)):
     return _authenticate(body, request, db, {"tenant_admin", "manager", "profile_moderator", "payment_manager", "support_staff", "matrimony_agent"})
+
+
+# MOBILE MEMBER AUTHENTICATION ENDPOINTS
+@router.post("/member-register", status_code=status.HTTP_201_CREATED)
+def member_register(body: MemberRegisterRequest, db: Session = Depends(get_db)):
+    """Register a new mobile member with Mobile Number, Password, and Confirm Password."""
+    if body.password != body.confirm_password:
+        raise HTTPException(status_code=422, detail="Password and Confirm Password do not match")
+
+    tenant = db.scalar(select(Tenant).limit(1))
+    if not tenant:
+        raise HTTPException(status_code=500, detail="Default tenant context not initialized")
+
+    # Clean mobile number search
+    clean_mobile = body.mobile.strip().replace(" ", "").replace("-", "")
+    existing = db.scalar(
+        select(MemberProfile).where(
+            MemberProfile.tenant_id == tenant.id,
+            or_(MemberProfile.mobile == clean_mobile, MemberProfile.mobile == body.mobile.strip())
+        )
+    )
+    if existing:
+        raise HTTPException(status_code=409, detail="Mobile number is already registered. Please log in with your password.")
+
+    matrimony_id = f"TNM{10000 + (db.scalar(select(func.max(MemberProfile.id))) or 0) + 1}"
+    pwd_hash = hash_password(body.password)
+
+    profile = MemberProfile(
+        tenant_id=tenant.id,
+        matrimony_id=matrimony_id,
+        full_name=body.full_name.strip(),
+        mobile=clean_mobile,
+        password_hash=pwd_hash,
+        gender=body.gender,
+        religion=body.religion or "Hindu",
+        caste=body.caste,
+        community=body.caste,
+        district=body.district,
+        native_district=body.district,
+        age=body.age or 25,
+        verification_status="approved",
+        is_verified=True,
+        is_active=True,
+        subscription_tier="free",
+    )
+    db.add(profile)
+    db.commit()
+    db.refresh(profile)
+
+    # Issue access token
+    access = create_access_token(str(profile.id), "member", tenant.id, ["member.view", "member.edit"])
+    return {
+        "access_token": access,
+        "token_type": "bearer",
+        "profile": ProfileOut.model_validate(profile).model_dump(),
+    }
+
+
+@router.post("/member-login")
+def member_login(body: MemberLoginRequest, db: Session = Depends(get_db)):
+    """Log in a mobile member using Mobile Number & Password."""
+    tenant = db.scalar(select(Tenant).limit(1))
+    if not tenant:
+        raise HTTPException(status_code=500, detail="Default tenant context not initialized")
+
+    clean_mobile = body.mobile.strip().replace(" ", "").replace("-", "")
+    profile = db.scalar(
+        select(MemberProfile).where(
+            MemberProfile.tenant_id == tenant.id,
+            or_(MemberProfile.mobile == clean_mobile, MemberProfile.mobile == body.mobile.strip())
+        )
+    )
+
+    if not profile:
+        raise HTTPException(status_code=401, detail="Mobile number is not registered. Please register first.")
+
+    if not profile.password_hash or not verify_password(body.password, profile.password_hash):
+        raise HTTPException(status_code=401, detail="Incorrect mobile number or password.")
+
+    if not profile.is_active:
+        raise HTTPException(status_code=403, detail="Your profile account has been suspended or blocked.")
+
+    access = create_access_token(str(profile.id), "member", tenant.id, ["member.view", "member.edit"])
+    return {
+        "access_token": access,
+        "token_type": "bearer",
+        "profile": ProfileOut.model_validate(profile).model_dump(),
+    }
 
 
 @router.post("/refresh", response_model=TokenResponse)
