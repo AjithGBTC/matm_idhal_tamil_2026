@@ -19,13 +19,16 @@ def on_startup():
     except Exception as e:
         print(f"Error during startup seeding: {e}")
 
+cors_origins_list = list(settings.cors_origins)
+has_wildcard = "*" in settings.cors_origins or "all" in settings.cors_origins
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=list(settings.cors_origins),
-    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$" if settings.app_env == "development" else None,
+    allow_origins=[] if has_wildcard else cors_origins_list,
+    allow_origin_regex=r"^https?://.*$" if has_wildcard else (r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$" if settings.app_env == "development" else None),
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 app.include_router(api_router)
 

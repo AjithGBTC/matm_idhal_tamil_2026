@@ -14,6 +14,8 @@ import {
   LayoutDashboard,
   LogOut,
   Plus,
+  RotateCw,
+  Server,
   ShieldCheck,
   Trash2,
   UserCheck,
@@ -35,6 +37,7 @@ import {
   deleteMasterItem,
   deleteProfile,
   deleteSubscriptionPlan,
+  getApiBaseUrl,
   getAppConfiguration,
   getAstrologers,
   getDashboard,
@@ -51,6 +54,7 @@ import {
   ProfileUnlockPurchase,
   purchaseProfileUnlock,
   reviewProfile,
+  setApiBaseUrl,
   setAuthTokens,
   signOut,
   SubscriptionPlanItem,
@@ -76,6 +80,8 @@ export default function App() {
   const [token, setToken] = useState<string | null>(null)
   const [dashboard, setDashboard] = useState<Dashboard | null>(null)
   const [error, setError] = useState('')
+  const [showApiConfig, setShowApiConfig] = useState(false)
+  const [apiUrlInput, setApiUrlInput] = useState(getApiBaseUrl())
 
   const loadBase = async () => {
     if (!token) return
@@ -132,7 +138,54 @@ export default function App() {
           </div>
         </header>
 
-        {error && <div className="error banner">{error}</div>}
+        {error && (
+          <div className="error banner" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+              <span>{error}</span>
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  className="secondary"
+                  style={{ padding: '4px 10px', fontSize: '12px' }}
+                  onClick={loadBase}
+                >
+                  <RotateCw size={13} /> Retry
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  style={{ padding: '4px 10px', fontSize: '12px' }}
+                  onClick={() => setShowApiConfig(!showApiConfig)}
+                >
+                  <Server size={13} /> Config API
+                </button>
+              </div>
+            </div>
+            {showApiConfig && (
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center', paddingTop: '8px', borderTop: '1px solid #f2c7c7' }}>
+                <input
+                  type="url"
+                  value={apiUrlInput}
+                  onChange={e => setApiUrlInput(e.target.value)}
+                  placeholder="https://your-backend.onrender.com/api/v1"
+                  style={{ flex: 1, padding: '6px 10px', fontSize: '12px', borderRadius: '6px', border: '1px solid #d4a5a5' }}
+                />
+                <button
+                  type="button"
+                  className="primary"
+                  style={{ padding: '6px 12px', fontSize: '12px' }}
+                  onClick={() => {
+                    setApiBaseUrl(apiUrlInput)
+                    setError('')
+                    loadBase()
+                  }}
+                >
+                  Save & Retry
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         <Routes>
           <Route path="/" element={<DashboardView dashboard={dashboard} />} />

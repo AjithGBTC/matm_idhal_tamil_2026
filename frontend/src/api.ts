@@ -1,8 +1,32 @@
 import axios, { InternalAxiosRequestConfig } from 'axios'
 
+export function getApiBaseUrl(): string {
+  const custom = localStorage.getItem('api_base_url')
+  if (custom && custom.trim()) return custom.trim()
+  if (import.meta.env.VITE_API_BASE_URL) return import.meta.env.VITE_API_BASE_URL
+  if (typeof window !== 'undefined' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+    return `${window.location.origin}/api/v1`
+  }
+  return 'http://127.0.0.1:8000/api/v1'
+}
+
+export function setApiBaseUrl(url: string) {
+  let clean = url.trim().replace(/\/+$/, '')
+  if (clean && !clean.endsWith('/api/v1') && !clean.endsWith('/api/v1/')) {
+    clean = clean.endsWith('/api') ? `${clean}/v1` : `${clean}/api/v1`
+  }
+  localStorage.setItem('api_base_url', clean)
+  client.defaults.baseURL = clean
+}
+
 const client = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api/v1',
+  baseURL: getApiBaseUrl(),
   timeout: 15_000,
+})
+
+client.interceptors.request.use(config => {
+  config.baseURL = getApiBaseUrl()
+  return config
 })
 
 let access: string | null = null
@@ -344,7 +368,12 @@ export async function updateAppConfiguration(token: string, key: string, value: 
 }
 
 export function apiError(error: unknown) {
-  return axios.isAxiosError(error)
-    ? error.response?.data?.detail || (error.code === 'ERR_NETWORK' ? 'Could not reach the API. Check that the backend is running.' : error.message)
-    : 'Something went wrong. Please try again.'
+  if (axios.isAxiosError(error)) {
+    if (error.response?.data?.detail) return error.response.data.detail
+    if (error.code === 'ERR_NETWORK') {
+      return `Could not reach the API at ${getApiBaseUrl()}. Check that the backend is running.`
+    }
+    return error.message
+  }
+  return 'Something went wrong. Please try again.'
 }
