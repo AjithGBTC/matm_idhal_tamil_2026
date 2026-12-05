@@ -388,8 +388,3 @@ export function apiError(error: unknown) {
   }
   return 'Something went wrong. Please try again.'
 }
-    }
-    return error.message
-  }
-  return 'Something went wrong. Please try again.'
-}
