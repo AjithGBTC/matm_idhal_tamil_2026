@@ -32,7 +32,7 @@ client.interceptors.request.use(config => {
 let access: string | null = null
 let refresh: string | null = null
 
-type RetryConfig = InternalAxiosRequestConfig & { _retried?: boolean }
+type RetryConfig = InternalAxiosRequestConfig & { _retried?: boolean; _networkRetryCount?: number }
 
 export type AuthResponse = { access_token: string; refresh_token: string; expires_in: number }
 
