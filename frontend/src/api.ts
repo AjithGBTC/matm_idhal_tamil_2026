@@ -21,7 +21,7 @@ export function setApiBaseUrl(url: string) {
 
 const client = axios.create({
   baseURL: getApiBaseUrl(),
-  timeout: 15_000,
+  timeout: 60_000,
 })
 
 client.interceptors.request.use(config => {
@@ -228,13 +228,24 @@ client.interceptors.response.use(
   r => r,
   async error => {
     const request = error.config as RetryConfig | undefined
-    if (!axios.isAxiosError(error) || error.response?.status !== 401 || !request || request._retried || !refresh || request.url?.includes('/auth/'))
-      throw error
-    request._retried = true
-    const response = await client.post<AuthResponse>('/auth/refresh', { refresh_token: refresh })
-    setAuthTokens(response.data)
-    request.headers.Authorization = `Bearer ${access}`
-    return client(request)
+    if (axios.isAxiosError(error) && request) {
+      const isNetworkErr = error.code === 'ERR_NETWORK' || error.code === 'ECONNABORTED' || !error.response
+      const retryCount = request._networkRetryCount || 0
+      if (isNetworkErr && retryCount < 2 && !request.url?.includes('/auth/login')) {
+        request._networkRetryCount = retryCount + 1
+        await new Promise(resolve => setTimeout(resolve, 3000))
+        return client(request)
+      }
+
+      if (error.response?.status === 401 && !request._retried && refresh && !request.url?.includes('/auth/')) {
+        request._retried = true
+        const response = await client.post<AuthResponse>('/auth/refresh', { refresh_token: refresh })
+        setAuthTokens(response.data)
+        request.headers.Authorization = `Bearer ${access}`
+        return client(request)
+      }
+    }
+    throw error
   }
 )
 
@@ -370,8 +381,13 @@ export async function updateAppConfiguration(token: string, key: string, value: 
 export function apiError(error: unknown) {
   if (axios.isAxiosError(error)) {
     if (error.response?.data?.detail) return error.response.data.detail
-    if (error.code === 'ERR_NETWORK') {
-      return `Could not reach the API at ${getApiBaseUrl()}. Check that the backend is running.`
+    if (error.code === 'ERR_NETWORK' || error.code === 'ECONNABORTED' || !error.response) {
+      return `Could not reach the API at ${getApiBaseUrl()}. Check that the backend is running or warming up (Render cold-start takes ~45s).`
+    }
+    return error.message
+  }
+  return 'Something went wrong. Please try again.'
+}
     }
     return error.message
   }

@@ -19,13 +19,10 @@ def on_startup():
     except Exception as e:
         print(f"Error during startup seeding: {e}")
 
-cors_origins_list = list(settings.cors_origins)
-has_wildcard = "*" in settings.cors_origins or "all" in settings.cors_origins
-
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[] if has_wildcard else cors_origins_list,
-    allow_origin_regex=r"^https?://.*$" if has_wildcard else (r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$" if settings.app_env == "development" else None),
+    allow_origins=[],
+    allow_origin_regex=r".*",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
