@@ -3,7 +3,7 @@ import hashlib
 
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_principal
@@ -94,14 +94,15 @@ def member_register(body: MemberRegisterRequest, db: Session = Depends(get_db)):
         mobile=clean_mobile,
         password_hash=pwd_hash,
         gender=body.gender,
+        profile_created_by=body.profile_created_by,
         religion=body.religion or "Hindu",
         caste=body.caste,
         community=body.caste,
         district=body.district,
         native_district=body.district,
         age=body.age or 25,
-        verification_status="approved",
-        is_verified=True,
+        verification_status="pending",
+        is_verified=False,
         is_active=True,
         subscription_tier="free",
     )

@@ -276,6 +276,34 @@ async def reject_photo(profile_id: int, photo_id: int, body: PhotoReview, princi
     return {"id": photo.id, "status": photo.status}
 
 
+@router.get("/{profile_id}/interactions")
+def list_profile_interactions(profile_id: int, principal: dict = Depends(tenant_principal), db: Session = Depends(get_db)):
+    """List all interactions (sent/received interests, shortlists, blocks) involving a profile."""
+    tenant_id = principal["tenant_id"]
+    _profile(db, tenant_id, profile_id)
+    rows = db.scalars(
+        select(ProfileInteraction).where(
+            ProfileInteraction.tenant_id == tenant_id,
+            or_(
+                ProfileInteraction.from_profile_id == profile_id,
+                ProfileInteraction.to_profile_id == profile_id,
+            ),
+        ).order_by(ProfileInteraction.updated_at.desc())
+    ).all()
+    return [
+        {
+            "id": r.id,
+            "from_profile_id": r.from_profile_id,
+            "to_profile_id": r.to_profile_id,
+            "kind": r.kind,
+            "status": r.status,
+            "created_at": r.created_at.isoformat() if r.created_at else None,
+            "updated_at": r.updated_at.isoformat() if r.updated_at else None,
+        }
+        for r in rows
+    ]
+
+
 @router.post("/{profile_id}/interactions", status_code=201)
 def create_interaction(profile_id: int, body: InteractionCreate, principal: dict = Depends(tenant_principal), db: Session = Depends(get_db)):
     tenant_id = principal["tenant_id"]
@@ -302,3 +330,4 @@ def decide_interaction(interaction_id: int, body: InteractionDecision, principal
     interaction.status = body.status
     db.commit()
     return {"id": interaction.id, "status": interaction.status}
+

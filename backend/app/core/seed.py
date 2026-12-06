@@ -397,7 +397,9 @@ def seed_database():
             db.commit()
 
         # 6. Sample Verified Member Profiles
-        if db.scalar(select(func.count(MemberProfile.id)).where(MemberProfile.tenant_id == tenant_id)) == 0:
+        # Member accounts are created through the mobile registration flow.
+        # Never seed demo profiles into a live tenant database.
+        if False:  # pragma: no cover
             profiles = [
                 MemberProfile(
                     tenant_id=tenant_id,

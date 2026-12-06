@@ -28,6 +28,7 @@ class MemberRegisterRequest(BaseModel):
     password: str = Field(min_length=4, max_length=256)
     confirm_password: str = Field(min_length=4, max_length=256)
     gender: str = Field(default="Bride", max_length=32)
+    profile_created_by: str = Field(default="Self", max_length=40)
     religion: str | None = Field(default="Hindu", max_length=80)
     caste: str | None = Field(default=None, max_length=100)
     district: str | None = Field(default=None, max_length=100)
