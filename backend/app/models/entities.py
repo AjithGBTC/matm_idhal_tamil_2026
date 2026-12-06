@@ -153,6 +153,11 @@ class MemberProfile(Base):
     hobbies: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     interests: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     lifestyle: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    privacy: Mapped[dict] = mapped_column(
+        JSON,
+        default=lambda: {"blur_photo": False, "hide_contact_details": True},
+        nullable=False,
+    )
     about_me: Mapped[str | None] = mapped_column(Text)
     partner_expectations: Mapped[str | None] = mapped_column(Text)
 
