@@ -31,6 +31,7 @@ client.interceptors.request.use(config => {
 
 let access: string | null = null
 let refresh: string | null = null
+const AUTH_STORAGE_KEY = 'matm_admin_auth'
 
 type RetryConfig = InternalAxiosRequestConfig & { _retried?: boolean; _networkRetryCount?: number }
 
@@ -218,6 +219,20 @@ export type AppConfiguration = { items: Record<string, { key: string; value: Rec
 export function setAuthTokens(tokens: AuthResponse | null) {
   access = tokens?.access_token ?? null
   refresh = tokens?.refresh_token ?? null
+  if (tokens) localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(tokens))
+  else localStorage.removeItem(AUTH_STORAGE_KEY)
+}
+
+export function getStoredAuthTokens(): AuthResponse | null {
+  try {
+    const raw = localStorage.getItem(AUTH_STORAGE_KEY)
+    if (!raw) return null
+    const tokens = JSON.parse(raw) as AuthResponse
+    return tokens.access_token && tokens.refresh_token ? tokens : null
+  } catch {
+    localStorage.removeItem(AUTH_STORAGE_KEY)
+    return null
+  }
 }
 
 function headers(token?: string) {

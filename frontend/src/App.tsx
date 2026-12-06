@@ -42,6 +42,7 @@ import {
   getAstrologers,
   getDashboard,
   getEvents,
+  getStoredAuthTokens,
   getMasterDropdowns,
   getProfilePurchases,
   getProfiles,
@@ -77,20 +78,30 @@ const links = [
 const label = (s: string) => s.replace(/_/g, ' ')
 
 export default function App() {
-  const [token, setToken] = useState<string | null>(null)
+  const [token, setToken] = useState<string | null>(() => {
+    const saved = getStoredAuthTokens()
+    if (saved) setAuthTokens(saved)
+    return saved?.access_token ?? null
+  })
   const [dashboard, setDashboard] = useState<Dashboard | null>(null)
   const [error, setError] = useState('')
+  const [refreshing, setRefreshing] = useState(false)
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const [showApiConfig, setShowApiConfig] = useState(false)
   const [apiUrlInput, setApiUrlInput] = useState(getApiBaseUrl())
 
   const loadBase = async () => {
     if (!token) return
+    setRefreshing(true)
     try {
       const d = await getDashboard(token)
       setDashboard(d)
       setError('')
+      setLastUpdated(new Date())
     } catch (e) {
       setError(apiError(e))
+    } finally {
+      setRefreshing(false)
     }
   }
 
@@ -133,8 +144,15 @@ export default function App() {
             <h2>{dashboard?.tenant.business_name || 'Matrimony Dashboard'}</h2>
           </div>
           <div className="admin">
-            <Bell size={18} />
-            <span>Administrator Portal</span>
+            <button className="refresh-button" type="button" onClick={loadBase} disabled={refreshing} title="Refresh dashboard data">
+              <RotateCw size={16} className={refreshing ? 'spin' : ''} />
+              <span>{refreshing ? 'Refreshing' : 'Refresh'}</span>
+            </button>
+            <div className="notification-dot" title="Notifications"><Bell size={18} /></div>
+            <div className="admin-copy">
+              <span>Administrator Portal</span>
+              <small>{lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Connecting to workspace'}</small>
+            </div>
           </div>
         </header>
 
@@ -188,7 +206,7 @@ export default function App() {
         )}
 
         <Routes>
-          <Route path="/" element={<DashboardView dashboard={dashboard} />} />
+          <Route path="/" element={<DashboardView dashboard={dashboard} loading={refreshing && !dashboard} onRefresh={loadBase} />} />
           <Route path="/profiles" element={<ProfilesView token={token} onError={setError} />} />
           <Route path="/verification" element={<VerificationQueueView token={token} onError={setError} />} />
           <Route path="/subscription-plans" element={<SubscriptionPlansView token={token} onError={setError} />} />
@@ -196,7 +214,7 @@ export default function App() {
           <Route path="/master-data" element={<MasterDataView token={token} onError={setError} />} />
           <Route path="/business-flow" element={<BusinessFlowView token={token} onError={setError} />} />
           <Route path="/configuration" element={<ConfigurationView token={token} onError={setError} />} />
-          <Route path="*" element={<DashboardView dashboard={dashboard} />} />
+          <Route path="*" element={<DashboardView dashboard={dashboard} loading={refreshing && !dashboard} onRefresh={loadBase} />} />
         </Routes>
       </main>
     </div>
@@ -204,7 +222,7 @@ export default function App() {
 }
 
 /* 1. DASHBOARD VIEW */
-function DashboardView({ dashboard }: { dashboard: Dashboard | null }) {
+function DashboardView({ dashboard, loading, onRefresh }: { dashboard: Dashboard | null; loading: boolean; onRefresh: () => void }) {
   const stats = dashboard?.profiles
   const cards = [
     ['Total Registered Profiles', stats?.total, Users],
@@ -221,8 +239,11 @@ function DashboardView({ dashboard }: { dashboard: Dashboard | null }) {
         <div>
           <span className="eyebrow">SYSTEM OVERVIEW</span>
           <h1>Welcome, Administrator</h1>
-          <p>Full centralized control panel for member profiles, subscription plans, dropdown masters, and business operations.</p>
+          <p>One calm, capable workspace for your members, approvals, plans and day-to-day operations.</p>
         </div>
+        <button className="hero-refresh" type="button" onClick={onRefresh} disabled={loading}>
+          <RotateCw size={16} className={loading ? 'spin' : ''} /> {loading ? 'Loading workspace' : 'Refresh overview'}
+        </button>
       </div>
 
       <section className="cards">
@@ -232,7 +253,7 @@ function DashboardView({ dashboard }: { dashboard: Dashboard | null }) {
               <Icon size={18} />
             </span>
             <small>{name}</small>
-            <strong>{value ?? '—'}</strong>
+            <strong>{loading ? '—' : value ?? '—'}</strong>
             <em>{name.includes('Pending') || name.includes('Queue') ? 'Action required' : 'Current count'}</em>
           </article>
         ))}
