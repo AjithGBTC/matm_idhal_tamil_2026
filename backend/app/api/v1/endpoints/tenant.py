@@ -44,13 +44,20 @@ def _platform_scope(principal: dict, db: Session) -> int:
 
 
 def tenant_principal(principal: dict = Depends(get_current_principal), db: Session = Depends(get_db)) -> dict:
-    if "*" not in principal["permissions"] and "tenant.dashboard.view" not in principal["permissions"]:
+    if (
+        "*" not in principal["permissions"]
+        and "tenant.dashboard.view" not in principal["permissions"]
+        and "member.view" not in principal["permissions"]
+        and principal.get("role") != "member"
+    ):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permission")
     return {**principal, "tenant_id": _platform_scope(principal, db)}
 
 
 @router.get("/dashboard")
 def tenant_dashboard(principal: dict = Depends(tenant_principal), db: Session = Depends(get_db)):
+    if principal.get("role") == "member" or ("*" not in principal["permissions"] and "tenant.dashboard.view" not in principal["permissions"]):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin dashboard access required")
     tenant_id = principal["tenant_id"]
     tenant = db.scalar(select(Tenant).where(Tenant.id == tenant_id))
     if tenant is None:

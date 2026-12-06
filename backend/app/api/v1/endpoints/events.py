@@ -1,7 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
-from sqlalchemy.orm import Session
-
+from app.api.v1.endpoints.master_data import _resolve_tenant_id
 from app.api.v1.endpoints.tenant import tenant_principal
 from app.core.database import get_db
 from app.models import AuditEvent, MatrimonyEventItem
@@ -11,11 +8,11 @@ router = APIRouter()
 
 
 @router.get("", response_model=list[MatrimonyEventOut])
-def list_matrimony_events(principal: dict = Depends(tenant_principal), db: Session = Depends(get_db)):
+def list_matrimony_events(tenant_id: int = Depends(_resolve_tenant_id), db: Session = Depends(get_db)):
     """List all matrimony events."""
     rows = db.scalars(
         select(MatrimonyEventItem)
-        .where(MatrimonyEventItem.tenant_id == principal["tenant_id"])
+        .where(MatrimonyEventItem.tenant_id == tenant_id)
         .order_by(MatrimonyEventItem.created_at.desc())
     ).all()
     return rows

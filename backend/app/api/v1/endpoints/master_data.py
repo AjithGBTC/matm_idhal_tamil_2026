@@ -1,21 +1,32 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
-from sqlalchemy.orm import Session
-
+from app.api.dependencies import bearer
 from app.api.v1.endpoints.tenant import tenant_principal
 from app.core.database import get_db
-from app.models import AuditEvent, MasterDropdown
+from app.core.security import decode_access_token
+from app.models import AuditEvent, MasterDropdown, Tenant
 from app.schemas.matrimony import MasterDropdownCreate, MasterDropdownOut, MasterDropdownUpdate
+from fastapi.security import HTTPAuthorizationCredentials
 
 router = APIRouter()
 
 
+def _resolve_tenant_id(credentials: HTTPAuthorizationCredentials | None = Depends(bearer), db: Session = Depends(get_db)) -> int:
+    if credentials:
+        try:
+            claims = decode_access_token(credentials.credentials)
+            if claims.get("tenant_id"):
+                return int(claims["tenant_id"])
+        except Exception:
+            pass
+    first_tenant = db.scalar(select(Tenant).order_by(Tenant.id).limit(1))
+    return first_tenant.id if first_tenant else 1
+
+
 @router.get("", response_model=dict[str, list[MasterDropdownOut]])
-def get_all_master_dropdowns(principal: dict = Depends(tenant_principal), db: Session = Depends(get_db)):
+def get_all_master_dropdowns(tenant_id: int = Depends(_resolve_tenant_id), db: Session = Depends(get_db)):
     """Return all master dropdown options grouped by category."""
     rows = db.scalars(
         select(MasterDropdown)
-        .where(MasterDropdown.tenant_id == principal["tenant_id"])
+        .where(MasterDropdown.tenant_id == tenant_id)
         .order_by(MasterDropdown.category, MasterDropdown.display_order, MasterDropdown.id)
     ).all()
 
@@ -29,11 +40,11 @@ def get_all_master_dropdowns(principal: dict = Depends(tenant_principal), db: Se
 
 
 @router.get("/{category}", response_model=list[MasterDropdownOut])
-def get_master_category(category: str, principal: dict = Depends(tenant_principal), db: Session = Depends(get_db)):
+def get_master_category(category: str, tenant_id: int = Depends(_resolve_tenant_id), db: Session = Depends(get_db)):
     """Return dropdown options for a specific category."""
     rows = db.scalars(
         select(MasterDropdown)
-        .where(MasterDropdown.tenant_id == principal["tenant_id"], MasterDropdown.category == category)
+        .where(MasterDropdown.tenant_id == tenant_id, MasterDropdown.category == category)
         .order_by(MasterDropdown.display_order, MasterDropdown.id)
     ).all()
     return rows

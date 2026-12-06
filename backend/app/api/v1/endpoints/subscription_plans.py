@@ -1,7 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
-from sqlalchemy.orm import Session
-
+from app.api.v1.endpoints.master_data import _resolve_tenant_id
 from app.api.v1.endpoints.tenant import tenant_principal
 from app.core.database import get_db
 from app.models import AuditEvent, MemberProfile, SubscriptionPlanItem
@@ -11,11 +8,11 @@ router = APIRouter()
 
 
 @router.get("", response_model=list[SubscriptionPlanItemOut])
-def list_subscription_plans(principal: dict = Depends(tenant_principal), db: Session = Depends(get_db)):
+def list_subscription_plans(tenant_id: int = Depends(_resolve_tenant_id), db: Session = Depends(get_db)):
     """List all matrimony membership subscription plans."""
     rows = db.scalars(
         select(SubscriptionPlanItem)
-        .where(SubscriptionPlanItem.tenant_id == principal["tenant_id"])
+        .where(SubscriptionPlanItem.tenant_id == tenant_id)
         .order_by(SubscriptionPlanItem.price_paise, SubscriptionPlanItem.id)
     ).all()
     return rows

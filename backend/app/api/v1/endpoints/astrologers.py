@@ -1,7 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
-from sqlalchemy.orm import Session
-
+from app.api.v1.endpoints.master_data import _resolve_tenant_id
 from app.api.v1.endpoints.tenant import tenant_principal
 from app.core.database import get_db
 from app.models import AstrologerItem, AuditEvent
@@ -11,11 +8,11 @@ router = APIRouter()
 
 
 @router.get("", response_model=list[AstrologerOut])
-def list_astrologers(principal: dict = Depends(tenant_principal), db: Session = Depends(get_db)):
+def list_astrologers(tenant_id: int = Depends(_resolve_tenant_id), db: Session = Depends(get_db)):
     """List all astrologers."""
     rows = db.scalars(
         select(AstrologerItem)
-        .where(AstrologerItem.tenant_id == principal["tenant_id"])
+        .where(AstrologerItem.tenant_id == tenant_id)
         .order_by(AstrologerItem.created_at.desc())
     ).all()
     return rows
