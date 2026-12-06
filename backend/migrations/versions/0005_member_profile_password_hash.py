@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from sqlalchemy import inspect
 
 
-revision = "0005_member_profile_password_hash"
+revision = "0005_profile_password_hash"
 down_revision = "0004_expand_matrimony_schema"
 branch_labels = None
 depends_on = None
