@@ -115,7 +115,7 @@ def list_profiles(
         .limit(page_size)
     ).all()
 
-    items = [ProfileOut.model_validate(p).model_dump() for p in rows]
+    items = [ProfileOut.model_validate(p).model_dump(mode="json") for p in rows]
     return {"items": items, "total": total, "page": page, "page_size": page_size}
 
 

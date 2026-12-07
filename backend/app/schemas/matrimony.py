@@ -260,12 +260,12 @@ class ProfileUpdate(BaseModel):
 class ProfileOut(ProfileCreate):
     model_config = ConfigDict(from_attributes=True)
     id: int
-    is_active: bool
-    is_verified: bool
-    is_premium: bool
-    verification_status: str
-    subscription_tier: str
-    contact_views_remaining: int
+    is_active: bool = True
+    is_verified: bool = False
+    is_premium: bool = False
+    verification_status: str = "pending"
+    subscription_tier: str = "free"
+    contact_views_remaining: int = 0
     compatibility_percentage: int | None = 85
     profile_completion_percentage: int | None = 90
     profile_views_count: int | None = 0

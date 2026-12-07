@@ -62,6 +62,24 @@ def tenant_login(body: LoginRequest, request: Request, db: Session = Depends(get
     return _authenticate(body, request, db, {"tenant_admin", "manager", "profile_moderator", "payment_manager", "support_staff", "matrimony_agent"})
 
 
+def _get_or_create_tenant(db: Session) -> Tenant:
+    tenant = db.scalar(select(Tenant).limit(1))
+    if not tenant:
+        tenant = Tenant(
+            business_name="TN Matrimony Premium",
+            owner_name="Administrator",
+            email="admin@matrimony.com",
+            mobile="+91 9876543210",
+            district="Chennai",
+            domain="tnmatrimony.com",
+            status="active",
+        )
+        db.add(tenant)
+        db.commit()
+        db.refresh(tenant)
+    return tenant
+
+
 # MOBILE MEMBER AUTHENTICATION ENDPOINTS
 @router.post("/member-register", status_code=status.HTTP_201_CREATED)
 def member_register(body: MemberRegisterRequest, db: Session = Depends(get_db)):
@@ -69,9 +87,7 @@ def member_register(body: MemberRegisterRequest, db: Session = Depends(get_db)):
     if body.password != body.confirm_password:
         raise HTTPException(status_code=422, detail="Password and Confirm Password do not match")
 
-    tenant = db.scalar(select(Tenant).limit(1))
-    if not tenant:
-        raise HTTPException(status_code=500, detail="Default tenant context not initialized")
+    tenant = _get_or_create_tenant(db)
 
     # Clean mobile number search
     clean_mobile = body.mobile.strip().replace(" ", "").replace("-", "")
@@ -104,7 +120,9 @@ def member_register(body: MemberRegisterRequest, db: Session = Depends(get_db)):
         verification_status="pending",
         is_verified=False,
         is_active=True,
+        is_premium=False,
         subscription_tier="free",
+        contact_views_remaining=0,
     )
     db.add(profile)
     db.commit()
@@ -115,16 +133,14 @@ def member_register(body: MemberRegisterRequest, db: Session = Depends(get_db)):
     return {
         "access_token": access,
         "token_type": "bearer",
-        "profile": ProfileOut.model_validate(profile).model_dump(),
+        "profile": ProfileOut.model_validate(profile).model_dump(mode="json"),
     }
 
 
 @router.post("/member-login")
 def member_login(body: MemberLoginRequest, db: Session = Depends(get_db)):
     """Log in a mobile member using Mobile Number & Password."""
-    tenant = db.scalar(select(Tenant).limit(1))
-    if not tenant:
-        raise HTTPException(status_code=500, detail="Default tenant context not initialized")
+    tenant = _get_or_create_tenant(db)
 
     clean_mobile = body.mobile.strip().replace(" ", "").replace("-", "")
     profile = db.scalar(
@@ -147,7 +163,7 @@ def member_login(body: MemberLoginRequest, db: Session = Depends(get_db)):
     return {
         "access_token": access,
         "token_type": "bearer",
-        "profile": ProfileOut.model_validate(profile).model_dump(),
+        "profile": ProfileOut.model_validate(profile).model_dump(mode="json"),
     }
 
 
