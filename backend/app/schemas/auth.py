@@ -32,4 +32,4 @@ class MemberRegisterRequest(BaseModel):
     religion: str | None = Field(default="Hindu", max_length=80)
     caste: str | None = Field(default=None, max_length=100)
     district: str | None = Field(default=None, max_length=100)
-    age: int | None = Field(default=25, ge=18, le=100)
+    age: int | None = Field(default=None, ge=18, le=100)
